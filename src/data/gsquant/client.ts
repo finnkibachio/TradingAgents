@@ -25,6 +25,12 @@ export type GsQuantOptions = {
   /** Sent as `Authorization: Bearer <token>`, for a server run with `--auth passthrough`. */
   token?: string;
   fetch?: typeof globalThis.fetch;
+  /** The source results and errors name; gs-quant unless given. */
+  source?: string;
+  /** How errors name the server, when its address must not be shown (it holds a secret); the address unless given. */
+  label?: string;
+  /** What to do when nothing answers, said after the failure. */
+  hint?: string;
 };
 
 /** A tool as the server lists it. */
@@ -41,13 +47,19 @@ type Rpc = { jsonrpc: "2.0"; id?: number; result?: unknown; error?: { code: numb
 
 export class GsQuantClient {
   readonly url: string;
+  readonly source: string;
+  readonly label: string;
+  private readonly hint: string;
   private readonly token: string | undefined;
   private readonly fetch: typeof globalThis.fetch;
   private session: Promise<string | undefined> | undefined;
   private nextId = 1;
 
-  constructor({ url, token, fetch = globalThis.fetch }: GsQuantOptions) {
+  constructor({ url, token, fetch = globalThis.fetch, source, label, hint }: GsQuantOptions) {
     this.url = url;
+    this.source = source ?? SOURCE;
+    this.label = label ?? url;
+    this.hint = hint ?? "start the gs-quant MCP server (python -m gsq_bridge) and ask again";
     this.token = token;
     this.fetch = fetch;
   }
@@ -140,11 +152,11 @@ export class GsQuantClient {
   ): Promise<unknown> {
     const id = this.nextId++;
     const { answer } = await this.post({ jsonrpc: "2.0", id, method, params }, session, signal);
-    if (!answer) throw unavailable(`the server gave no answer to ${method}`);
+    if (!answer) throw this.unavailable(`the server gave no answer to ${method}`);
     if (answer.error) {
       // Arguments the tool does not take are the caller's to change; anything else is the server failing.
       throw new DataError(answer.error.code === -32602 ? "invalid" : "unavailable", answer.error.message, {
-        source: SOURCE,
+        source: this.source,
         code: String(answer.error.code),
       });
     }
@@ -174,22 +186,22 @@ export class GsQuantClient {
       });
     } catch (error) {
       if (signal?.aborted) throw error;
-      throw unavailable(
+      throw this.unavailable(
         limit.aborted
-          ? `no answer from ${this.url} within ${REQUEST_MS / 1000}s`
-          : `nothing is answering at ${this.url}; start the gs-quant MCP server (python -m gsq_bridge) and ask again`,
+          ? `no answer from ${this.label} within ${REQUEST_MS / 1000}s`
+          : `nothing is answering at ${this.label}; ${this.hint}`,
       );
     }
     if (response.status === 401 || response.status === 403) {
-      throw new DataError("rejected", "the gs-quant MCP server refused the credentials", {
-        source: SOURCE,
+      throw new DataError("rejected", `the ${this.source} MCP server refused the credentials`, {
+        source: this.source,
         status: response.status,
       });
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
-      throw new DataError("unavailable", `the gs-quant MCP server answered ${response.status}`, {
-        source: SOURCE,
+      throw new DataError("unavailable", `the ${this.source} MCP server answered ${response.status}`, {
+        source: this.source,
         status: response.status,
       });
     }
@@ -203,11 +215,11 @@ export class GsQuantClient {
     let text: string;
     try {
       text = await bounded(response, ANSWER_BYTES, () =>
-        unavailable("the answer is too long to read"),
+        this.unavailable("the answer is too long to read"),
       ).text();
     } catch (error) {
       if (signal?.aborted || error instanceof DataError) throw error;
-      throw unavailable(`the answer from ${this.url} broke off`);
+      throw this.unavailable(`the answer from ${this.label} broke off`);
     }
     const stream = (response.headers.get("content-type") ?? "").includes("text/event-stream");
     for (const message of stream ? eventData(text) : [text]) {
@@ -223,7 +235,11 @@ export class GsQuantClient {
         }
       }
     }
-    throw unavailable("the server's answer is not in a form this client reads");
+    throw this.unavailable("the server's answer is not in a form this client reads");
+  }
+
+  private unavailable(message: string): DataError {
+    return new DataError("unavailable", message, { source: this.source });
   }
 }
 
@@ -239,8 +255,4 @@ function eventData(text: string): string[] {
         .join("\n"),
     )
     .filter(Boolean);
-}
-
-function unavailable(message: string): DataError {
-  return new DataError("unavailable", message, { source: SOURCE });
 }

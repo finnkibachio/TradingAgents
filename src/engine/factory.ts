@@ -17,11 +17,13 @@ import {
   printable,
   type RouteName,
 } from "../contracts/index.js";
+import type { BrokerSetup } from "../config/brokers.js";
 import { ENV } from "../config/env.js";
 import { DEFAULT_LIMITS, type Limits, MODEL, SYNC } from "../contracts/limits.js";
 import type { Capability, DailyBars, PriceHistory } from "../data/capabilities.js";
 import { DataError } from "../data/errors.js";
 import { GsQuantClient } from "../data/gsquant/client.js";
+import { StdioMcpClient } from "../data/mcp/stdio.js";
 import { PolymarketClient } from "../data/polymarket/client.js";
 import { polymarketProvider } from "../data/polymarket/provider.js";
 import { CAPABILITY_LABELS, type KeyFix, type Providers, route } from "../data/router.js";
@@ -34,6 +36,7 @@ import { ChatGPTAuth } from "../models/chatgpt-auth.js";
 import { type ProviderDeps, providerOf } from "../models/providers.js";
 import { computeTools, dataTools } from "../tools/catalog.js";
 import type { EvidenceStore } from "../tools/evidence-store.js";
+import { brokerTools } from "../tools/broker.js";
 import { gsQuantTool, gsQuantToolsTool } from "../tools/gs-quant.js";
 import { evidenceTool, type Tool, ToolRegistry } from "../tools/index.js";
 import { Engine, type RestoredState } from "./engine.js";
@@ -48,6 +51,8 @@ type EngineSettings = {
   tauricKey?: string;
   /** A gs-quant MCP server to offer the tools of; the environment's (GS_QUANT_MCP_URL) when unset. */
   gsQuant?: { url: string; token?: string };
+  /** The brokerage accounts to offer the tools of, each through its MCP server; none when unset. */
+  brokers?: readonly BrokerSetup[];
   version: string;
   /** The clock turns are dated by (tests fix it). */
   today?: Date;
@@ -185,7 +190,7 @@ export function createEngine(settings: EngineSettings): Engine {
   const offered = dataTools(data, clock);
   // Every tool is offered; one whose data no source here serves says so when called, and the
   // session shows the sign-up nudge then (once).
-  const tools = [...offered.map(([, tool]) => tool), ...gsQuantTools(settings)];
+  const tools = [...offered.map(([, tool]) => tool), ...gsQuantTools(settings), ...accountTools(settings)];
   const capabilityOf = new Map(offered.map(([capability, tool]) => [tool.name, capability]));
   const hasMarketData = served.has("priceHistory");
   const missing = [...new Set(offered.map(([capability]) => capability))].filter((c) => !served.has(c));
@@ -274,6 +279,31 @@ function gsQuantTools(settings: Pick<EngineSettings, "gsQuant" | "providers" | "
     ...(settings.fetch ? { fetch: settings.fetch } : {}),
   });
   return [gsQuantToolsTool(client), gsQuantTool(client)];
+}
+
+/** Each broker's tools (replayed data offers none). A server is started or reached on the first call. */
+function accountTools(settings: Pick<EngineSettings, "brokers" | "providers" | "fetch">): Tool[] {
+  if (settings.providers) return [];
+  return (settings.brokers ?? []).flatMap((broker) => {
+    const { name, source, account, orders, ordersSetting, server } = broker;
+    const client =
+      "url" in server
+        ? new GsQuantClient({
+            url: server.url,
+            source,
+            // The address holds the account's secret: errors name the source instead.
+            label: `the ${source} MCP server`,
+            hint: "check its address and ask again",
+            ...(settings.fetch ? { fetch: settings.fetch } : {}),
+          })
+        : new StdioMcpClient({
+            source,
+            command: server.command,
+            ...(server.env ? { env: server.env } : {}),
+            hint: "check that its program is installed and ask again",
+          });
+    return brokerTools({ name, account, orders, ordersSetting, client });
+  });
 }
 
 /** The providers a setup has: Tauric with a key; Yahoo and Polymarket need none. */

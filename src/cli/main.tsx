@@ -7,6 +7,7 @@
  */
 import {
   limitFlags,
+  loadBrokers,
   loadSettings,
   type Paths,
   resolveLimits,
@@ -166,6 +167,7 @@ async function main(argv: string[]): Promise<number> {
     startup = await resolveStartup(modelFlags, startupDeps, { interactive: !headless });
   }
   const settings = startup.settings;
+  const brokerage = await loadBrokers(paths);
   // The route the session runs on, as the choice read it: checked again once the session is held.
   const ran = startup.kind === "ready" ? startup.route : undefined;
   // Those left are config.json's: the command line's were refused above.
@@ -173,6 +175,7 @@ async function main(argv: string[]): Promise<number> {
     ...settings.problems,
     ...agentLimitProblems(settings.limits, catalog),
     ...startup.notices,
+    ...brokerage.notices,
     ...(catalog?.notices ?? []),
   ])
     toErr(`${message("cli.warning", { problem })}\n`);
@@ -257,6 +260,7 @@ async function main(argv: string[]): Promise<number> {
         model,
         limits: chosen.limits,
         ...(chosen.tauricKey ? { tauricKey: chosen.tauricKey } : {}),
+        brokers: brokerage.brokers,
         version: VERSION,
         contextWindow: context.window,
         modelLimits: {

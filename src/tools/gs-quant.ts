@@ -35,7 +35,8 @@ function parameters(schema: Record<string, unknown>): string {
     .join("; ");
 }
 
-function describe(tool: GsQuantTool): string {
+/** A server's tool on one line: its name, what it does and what it takes. */
+export function describeMcpTool(tool: GsQuantTool): string {
   const takes = parameters(tool.inputSchema);
   return oneLine(
     `${tool.name}: ${shortened(oneLine(tool.description), 600)}${takes ? ` Takes ${takes}` : ""}`,
@@ -70,7 +71,7 @@ export function gsQuantToolsTool(client: GsQuantClient) {
         ? all.filter((tool) => `${tool.name} ${tool.description}`.toLowerCase().includes(wanted))
         : all;
       return {
-        payload: { server: client.url, tools: kept.map(describe) },
+        payload: { server: client.url, tools: kept.map(describeMcpTool) },
         provenance: { source: SOURCE },
         summary: `${kept.length} tool${kept.length === 1 ? "" : "s"}`,
       };

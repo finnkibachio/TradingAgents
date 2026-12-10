@@ -673,6 +673,15 @@ event odds from Polymarket; the rest is not available.
   "config.notAUrl": () => "is not a URL",
   "config.urlScheme": () => "must start with http:// or https://",
   "config.urlCredentials": () => "must not hold credentials; set the model key instead",
+  "brokers.alpacaOff": ({ account, path }: { account: string; path: string }) =>
+    `Alpaca is off: paste your ${account} keys into ${path}`,
+  "brokers.alpacaWrongAccount": ({ account, path }: { account: string; path: string }) =>
+    `Alpaca is off: ${path} is not set for the ${account} account (ALPACA_PAPER_TRADE)`,
+  "brokers.ibkrOff": () =>
+    "IBKR is off: no IBKR MCP server is set up in ~/.ibkr-mcp, and config.json names no ibkr.command",
+  "brokers.ibkrLiveBadUrl": () => "IBKR (live) is off: its address is not an http:// or https:// address",
+  "brokers.invalid": ({ path, field }: { path: string; field: string }) =>
+    `${field} in ${path} is not a value it takes; it is left out`,
   "config.badSync": ({ where }: { where: string }) => `sync must be "on" or "off" (${where}); sync stays off`,
   "config.keyLength": ({ min }: { min: number }) => `a key has at least ${min} characters`,
   "config.fixFirst": ({ path }: { path: string }) => `${path} is not valid; fix or remove it first`,

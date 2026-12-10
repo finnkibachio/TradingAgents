@@ -4,6 +4,7 @@ export { calcTool } from "./calc.js";
 export { estimatesTool, ownershipTool, profileTool } from "./company.js";
 export { corporateActionsTool } from "./corporate-actions.js";
 export { correlationTool } from "./correlation.js";
+export { type Broker, brokerTools } from "./broker.js";
 export { evidenceTool } from "./evidence.js";
 export { filingSectionTool, filingsTool } from "./filings.js";
 export { gsQuantTool, gsQuantToolsTool } from "./gs-quant.js";

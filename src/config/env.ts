@@ -23,6 +23,8 @@ export const ENV = {
   gsQuantUrl: "GS_QUANT_MCP_URL",
   /** A bearer token for that server, when it authenticates each caller (`--auth passthrough`). */
   gsQuantToken: "GS_QUANT_MCP_TOKEN",
+  /** An Interactive Brokers MCP server's endpoint (it holds the account's sign-in); over config.json's ibkrLive.url. */
+  ibkrLiveUrl: "IBKR_LIVE_MCP_URL",
   /** Set to anything: no check for a newer release. */
   noUpdateCheck: envName("NO_UPDATE_CHECK"),
 } as const;

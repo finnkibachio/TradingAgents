@@ -19,6 +19,10 @@ export const ENV = {
   modelKey: envName("MODEL_API_KEY"),
   tauricKey: "TAURIC_API_KEY",
   sync: envName("SYNC"),
+  /** A gs-quant MCP server's endpoint, such as http://127.0.0.1:4301/mcp; its tools are offered when set. */
+  gsQuantUrl: "GS_QUANT_MCP_URL",
+  /** A bearer token for that server, when it authenticates each caller (`--auth passthrough`). */
+  gsQuantToken: "GS_QUANT_MCP_TOKEN",
   /** Set to anything: no check for a newer release. */
   noUpdateCheck: envName("NO_UPDATE_CHECK"),
 } as const;

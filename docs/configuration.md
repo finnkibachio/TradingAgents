@@ -41,5 +41,7 @@ A complete `config.json`:
 | `TRADINGAGENTS_SYNC`                                                                              | `on` or `off`, over the setting in `config.json`                                   |
 | `TRADINGAGENTS_HOME`                                                                              | one directory for configuration and data                                           |
 | `TRADINGAGENTS_NO_UPDATE_CHECK`                                                                   | any non-empty value turns off the check for a newer release                        |
+| `GS_QUANT_MCP_URL`                                                                                 | a gs-quant MCP server's endpoint (`http://127.0.0.1:4301/mcp`); adds the `gs_quant_tools` and `gs_quant` tools |
+| `GS_QUANT_MCP_TOKEN`                                                                               | a bearer token for that server, when it authenticates each caller                  |
 
 Settings come from the command line first, then the environment, then `config.json`.

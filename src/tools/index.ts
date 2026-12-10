@@ -6,6 +6,7 @@ export { corporateActionsTool } from "./corporate-actions.js";
 export { correlationTool } from "./correlation.js";
 export { evidenceTool } from "./evidence.js";
 export { filingSectionTool, filingsTool } from "./filings.js";
+export { gsQuantTool, gsQuantToolsTool } from "./gs-quant.js";
 export { indicatorsTool } from "./indicators.js";
 export { findInstrumentTool } from "./instruments.js";
 export { macroSeriesTool } from "./macro.js";

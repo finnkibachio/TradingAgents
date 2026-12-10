@@ -17,9 +17,11 @@ import {
   printable,
   type RouteName,
 } from "../contracts/index.js";
+import { ENV } from "../config/env.js";
 import { DEFAULT_LIMITS, type Limits, MODEL, SYNC } from "../contracts/limits.js";
 import type { Capability, DailyBars, PriceHistory } from "../data/capabilities.js";
 import { DataError } from "../data/errors.js";
+import { GsQuantClient } from "../data/gsquant/client.js";
 import { PolymarketClient } from "../data/polymarket/client.js";
 import { polymarketProvider } from "../data/polymarket/provider.js";
 import { CAPABILITY_LABELS, type KeyFix, type Providers, route } from "../data/router.js";
@@ -32,7 +34,8 @@ import { ChatGPTAuth } from "../models/chatgpt-auth.js";
 import { type ProviderDeps, providerOf } from "../models/providers.js";
 import { computeTools, dataTools } from "../tools/catalog.js";
 import type { EvidenceStore } from "../tools/evidence-store.js";
-import { evidenceTool, ToolRegistry } from "../tools/index.js";
+import { gsQuantTool, gsQuantToolsTool } from "../tools/gs-quant.js";
+import { evidenceTool, type Tool, ToolRegistry } from "../tools/index.js";
 import { Engine, type RestoredState } from "./engine.js";
 import { Memory } from "./memory.js";
 import type { ClosesSource } from "./settlement.js";
@@ -43,6 +46,8 @@ type EngineSettings = {
   /** What a question and its agents may use; the defaults (step guards only) unless given. */
   limits?: Limits;
   tauricKey?: string;
+  /** A gs-quant MCP server to offer the tools of; the environment's (GS_QUANT_MCP_URL) when unset. */
+  gsQuant?: { url: string; token?: string };
   version: string;
   /** The clock turns are dated by (tests fix it). */
   today?: Date;
@@ -180,7 +185,7 @@ export function createEngine(settings: EngineSettings): Engine {
   const offered = dataTools(data, clock);
   // Every tool is offered; one whose data no source here serves says so when called, and the
   // session shows the sign-up nudge then (once).
-  const tools = offered.map(([, tool]) => tool);
+  const tools = [...offered.map(([, tool]) => tool), ...gsQuantTools(settings)];
   const capabilityOf = new Map(offered.map(([capability, tool]) => [tool.name, capability]));
   const hasMarketData = served.has("priceHistory");
   const missing = [...new Set(offered.map(([capability]) => capability))].filter((c) => !served.has(c));
@@ -255,6 +260,20 @@ export function createEngine(settings: EngineSettings): Engine {
     ...(settings.restore ? { restore: settings.restore } : {}),
     ...(settings.evidence ? { evidence: settings.evidence } : {}),
   });
+}
+
+/** The gs-quant tools, when a server's address is set (replayed data offers none). */
+function gsQuantTools(settings: Pick<EngineSettings, "gsQuant" | "providers" | "fetch">): Tool[] {
+  if (settings.providers) return [];
+  const url = settings.gsQuant?.url ?? process.env[ENV.gsQuantUrl]?.trim();
+  if (!url) return [];
+  const token = settings.gsQuant ? settings.gsQuant.token : process.env[ENV.gsQuantToken]?.trim();
+  const client = new GsQuantClient({
+    url,
+    ...(token ? { token } : {}),
+    ...(settings.fetch ? { fetch: settings.fetch } : {}),
+  });
+  return [gsQuantToolsTool(client), gsQuantTool(client)];
 }
 
 /** The providers a setup has: Tauric with a key; Yahoo and Polymarket need none. */

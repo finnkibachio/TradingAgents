@@ -89,7 +89,9 @@ void OnDeinit(const int reason)
 bool Target(int &target)
   {
    // Enough history for the slow EMA to have settled.
-   if(BarsCalculated(slowHandle) < InpSlowPeriod * 3 || BarsCalculated(fastHandle) < InpSlowPeriod * 3)
+   // Counted on the chart, not with BarsCalculated: in the Strategy Tester an indicator
+   // only advances when its values are read, so its own count can stand still.
+   if(Bars(_Symbol, _Period) < InpSlowPeriod * 3 + 2)
       return(false);
    double fast[1], slow[1];
    if(CopyBuffer(fastHandle, 0, 1, 1, fast) != 1 || CopyBuffer(slowHandle, 0, 1, 1, slow) != 1)
